@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}QR Boarding Pass — {{ booking.pnr }}{% endblock %}
+{% block content %}
+<section class="auth-page">
+  <div class="card boarding-card">
+    <div class="card-header">
+      <div>
+        <span class="eyebrow">Digital Boarding Pass</span>
+        <h2 style="margin:0.15rem 0 0;">AeroNexus Check-In</h2>
+      </div>
+      <span class="pill pill-info">Demo Pass</span>
+    </div>
+
+    <div class="boarding-route">
+      <div>
+        <span class="muted small">From</span>
+        <strong class="airport-code">{{ active_flight.origin_code }}</strong>
+      </div>
+      <div class="route-arrow" aria-hidden="true">&rarr;</div>
+      <div>
+        <span class="muted small">To</span>
+        <strong class="airport-code">{{ active_flight.destination_code }}</strong>
+      </div>
+      <div style="margin-left:auto; text-align:right;">
+        <span class="muted small">Flight</span>
+        <strong class="airport-code">{{ active_flight.flight_number }}</strong>
+      </div>
+    </div>
+
+    <div class="boarding-details">
+      <div><span class="muted small">Passenger</span><strong>{{ passenger.full_name }}</strong></div>
+      <div><span class="muted small">Booking Code (PNR)</span><strong>{{ booking.pnr }}</strong></div>
+      <div><span class="muted small">Seat &amp; Class</span><strong>{{ booking.seat_number }} ({{ booking.cabin_class }})</strong></div>
+      <div><span class="muted small">Boarding Gate</span><strong>{{ gate.gate_code if gate else 'To be announced' }}</strong></div>
+      <div><span class="muted small">Loyalty Tier</span><strong>{{ passenger.loyalty_tier|title }}</strong></div>
+      <div>
+        <span class="muted small">Ticket Status</span>
+        <span class="badge badge-{{ booking.booking_status }}">{{ booking.booking_status.replace('_', ' ')|title }}</span>
+      </div>
+    </div>
+
+    {% if booking.rebooked_flight %}
+    <div class="banner banner-success">
+      You were moved from flight <strong>{{ original_flight.flight_number }}</strong> to <strong>{{ active_flight.flight_number }}</strong>.
+    </div>
+    {% endif %}
+
+    <div class="qr-box">
+      {{ qr_svg|safe }}
+      <p class="muted small" style="margin:0.5rem 0 0;">Show this QR code at the airport gate.</p>
+    </div>
+
+    {% if booking.booking_status != 'checked_in' %}
+    <form method="post" action="{{ url_for('dashboard.checkin_confirm', token=booking.checkin_token) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-success btn-lg full-width">Confirm Check-In Now</button>
+    </form>
+    {% else %}
+    <div class="banner banner-success" style="text-align:center; font-weight:700;">
+      CHECKED IN — READY FOR BOARDING
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Profile &amp; Settings — AeroNexus{% endblock %}
+{% block content %}
+<section class="auth-page">
+  <div class="card auth-card" style="max-width:520px;">
+    <div class="card-header">
+      <div>
+        <h2>Profile &amp; Settings</h2>
+        <p class="muted small" style="margin:0.2rem 0 0;">Manage your account details and WhatsApp notification number.</p>
+      </div>
+      <span class="pill pill-info">{{ current_user.role|title }}</span>
+    </div>
+
+    {% if error %}<div class="banner banner-error"><span>{{ error }}</span></div>{% endif %}
+    {% if success %}<div class="banner banner-success"><span>{{ success }}</span></div>{% endif %}
+
+    <form method="post" action="{{ url_for('auth.profile') }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label class="field">
+        <span class="field-label">Email Address</span>
+        <input type="email" value="{{ current_user.email }}" disabled />
+      </label>
+      <label class="field">
+        <span class="field-label">Full Name</span>
+        <input type="text" name="name" required value="{{ current_user.name }}" />
+      </label>
+      <label class="field">
+        <span class="field-label">WhatsApp Phone Number</span>
+        <input type="tel" name="phone_number" value="{{ current_user.phone_number or '' }}" placeholder="+919800000101" />
+      </label>
+      <button type="submit" class="btn btn-primary">Save Settings</button>
+    </form>
+
+    <div class="auth-footer">
+      <a href="{{ url_for('auth.my_requests') }}" class="link">View My Requests</a>
+      <span>&bull;</span>
+      <a href="{{ url_for('dashboard.index') }}" class="link">Back to Dashboard</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

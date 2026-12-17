@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: aeronexus
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aeronexus-db
+          property: connectionString
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TWILIO_MOCK_MODE
+        value: "true"
+      - key: FDTL_MAX_DUTY_HOURS
+        value: "10.0"
+
+databases:
+  - name: aeronexus-db
+    plan: free

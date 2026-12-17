@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Sign In — AeroNexus{% endblock %}
+{% block content %}
+<section class="auth-page">
+  <div class="card auth-card">
+    <div class="auth-header">
+      <div class="icon-circle" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h2>Sign In to AeroNexus</h2>
+      <p class="muted">Sign in to submit passenger requests, save AI recovery plans, or manage operations.</p>
+    </div>
+
+    {% if error %}
+    <div class="banner banner-error" role="alert">
+      <span><strong>Could not sign in:</strong> {{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.login') }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      {% if next_url %}
+      <input type="hidden" name="next" value="{{ next_url }}" />
+      {% endif %}
+      <label class="field">
+        <span class="field-label">Email or Username</span>
+        <input type="text" name="identifier" required autocomplete="username" placeholder="you@example.com or ops_admin" />
+      </label>
+      <label class="field">
+        <span class="field-label">Password</span>
+        <input type="password" name="password" required autocomplete="current-password" placeholder="Enter your password" />
+      </label>
+      <div class="auth-options">
+        <label class="checkbox-label">
+          <input type="checkbox" name="remember" value="1" />
+          <span>Remember me for 14 days</span>
+        </label>
+        <a href="{{ url_for('auth.forgot_password') }}" class="small link">Forgot password?</a>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg full-width">Sign In</button>
+    </form>
+
+    <div class="auth-footer">
+      <span class="muted">Don't have an account?</span>
+      <a href="{{ url_for('auth.signup', next=next_url) if next_url else url_for('auth.signup') }}" class="link"><strong>Create a free account</strong></a>
+    </div>
+
+    <div class="helper-box">
+      <strong>Demo Accounts:</strong>
+      <div>&bull; Passenger: <code>passenger@aeronexus.local</code></div>
+      <div>&bull; Operator: <code>ops_admin</code> (or <code>operator@aeronexus.local</code>)</div>
+      <div>&bull; Admin: <code>admin@aeronexus.local</code></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

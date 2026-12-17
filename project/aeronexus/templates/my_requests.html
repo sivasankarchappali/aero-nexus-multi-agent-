@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}My Requests — AeroNexus{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2>My Rebooking &amp; Assistance Requests</h2>
+      <p class="muted small" style="margin:0.2rem 0 0;">Only your own requests and alerts are shown here.</p>
+    </div>
+    <a href="{{ url_for('dashboard.index') }}#rebook" class="btn btn-primary">New Request on Dashboard</a>
+  </div>
+
+  {% if requests_list %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Request #</th>
+          <th>Type</th>
+          <th>Booking (PNR)</th>
+          <th>Preferred Flight</th>
+          <th>Notes</th>
+          <th>Status</th>
+          <th>Submitted</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in requests_list %}
+        <tr>
+          <td>#{{ r.id }}</td>
+          <td>{{ r.request_type.replace('_', ' ')|title }}</td>
+          <td>{{ r.pnr or '—' }}</td>
+          <td>{{ r.target_flight.flight_number if r.target_flight else 'Any available' }}</td>
+          <td>{{ r.notes }}</td>
+          <td><span class="badge badge-{{ r.status }}">{{ r.status|title }}</span></td>
+          <td>{{ r.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">You haven't submitted any requests yet. Open the dashboard to submit a rebooking or assistance request.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3>My WhatsApp Notifications</h3>
+      <p class="muted small" style="margin:0.2rem 0 0;">Flight alerts sent to your account.</p>
+    </div>
+  </div>
+  {% if notifications %}
+  <div class="stack-list">
+    {% for n in notifications %}
+    <div class="notif-card">
+      <div style="display:flex; justify-content:space-between; gap:0.5rem;">
+        <strong>{{ n.subject }}</strong>
+        <span class="badge badge-{{ n.status }}">{{ n.status }}</span>
+      </div>
+      <div class="notif-body">{{ n.body }}</div>
+      {% if n.checkin_url %}
+      <a href="{{ n.checkin_url }}" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Open QR Pass</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No personal alerts yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

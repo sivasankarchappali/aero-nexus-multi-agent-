@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Manage Users &amp; Audit Logs — AeroNexus{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2>User Accounts &amp; Roles</h2>
+      <p class="muted small" style="margin:0.2rem 0 0;">Admin controls to assign passenger, operator, or admin permissions.</p>
+    </div>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline">Back to Dashboard</a>
+  </div>
+
+  {% if message %}<div class="banner banner-success"><span>{{ message }}</span></div>{% endif %}
+  {% if error %}<div class="banner banner-error"><span>{{ error }}</span></div>{% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Current Role</th>
+          <th>Update Role &amp; Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>#{{ u.id }}</td>
+          <td>{{ u.name }}</td>
+          <td>{{ u.email }}</td>
+          <td>{{ u.phone_number or '—' }}</td>
+          <td><span class="badge">{{ u.role|title }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('auth.admin_users') }}" style="display:flex; gap:0.4rem; align-items:center;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="user_id" value="{{ u.id }}" />
+              <select name="role" aria-label="Role for {{ u.email }}">
+                <option value="user" {% if u.role == 'user' %}selected{% endif %}>User (Passenger)</option>
+                <option value="operator" {% if u.role == 'operator' %}selected{% endif %}>Operator</option>
+                <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Admin</option>
+              </select>
+              <select name="is_active" aria-label="Status for {{ u.email }}">
+                <option value="true" {% if u.is_active %}selected{% endif %}>Active</option>
+                <option value="false" {% if not u.is_active %}selected{% endif %}>Disabled</option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>All System Audit Logs</h3>
+    <a href="/api/audit/export.csv" class="btn btn-outline btn-sm">Download CSV Report</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>Actor</th>
+          <th>User ID</th>
+          <th>Action</th>
+          <th>Entity</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in recent_audits %}
+        <tr>
+          <td>{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ a.actor }}</td>
+          <td>{{ a.user_id or '—' }}</td>
+          <td><span class="badge">{{ a.action }}</span></td>
+          <td>{{ a.entity_type }} #{{ a.entity_id }}</td>
+          <td class="small muted">{{ a.details_json }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

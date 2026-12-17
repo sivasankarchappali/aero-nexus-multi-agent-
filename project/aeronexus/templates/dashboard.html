@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+{% block title %}Operations Dashboard — AeroNexus{% endblock %}
+{% block content %}
+<div id="dashboard-root" data-user-role="{{ current_user.role if current_user.is_authenticated else 'guest' }}" data-user-name="{{ current_user.name if current_user.is_authenticated else 'Guest' }}">
+  <section class="guide-card card">
+    <div class="guide-header">
+      <div>
+        <h2>Welcome to AeroNexus</h2>
+        <p class="muted">Live airport disruption monitor and AI recovery assistant for Hyderabad (HYD), Mumbai (BOM), and Visakhapatnam (VTZ).</p>
+      </div>
+      <button type="button" id="toggle-guide-btn" class="btn btn-outline btn-sm">Hide Guide</button>
+    </div>
+    <div id="guide-steps" class="steps-grid">
+      <div class="step-box">
+        <span class="step-num">1</span>
+        <div>
+          <strong>Watch Live Flights &amp; Weather</strong>
+          <p class="muted small">Everyone can view live flight status, airport weather, and test the demo simulator freely.</p>
+        </div>
+      </div>
+      <div class="step-box">
+        <span class="step-num">2</span>
+        <div>
+          <strong>Sign In for Requests &amp; Saving</strong>
+          <p class="muted small">Passengers can submit rebooking requests; staff can save plans and approve changes.</p>
+        </div>
+      </div>
+      <div class="step-box">
+        <span class="step-num">3</span>
+        <div>
+          <strong>Approve &amp; Send Alerts</strong>
+          <p class="muted small">No passenger message or QR check-in change goes out until an operator approves.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {% if not current_user.is_authenticated %}
+  <div class="banner guest-banner">
+    <span><strong>Guest Mode:</strong> You are viewing live data and can test the simulator in demo mode. Sign in or create a free account to submit requests, save plans, or generate QR passes.</span>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-sm">Sign In</a>
+      <a href="{{ url_for('auth.signup') }}" class="btn btn-primary btn-sm">Sign Up</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="kpi-grid" aria-label="Key Airport Numbers">
+    <div class="card kpi-card">
+      <span class="kpi-label">Total Flights Today</span>
+      <strong id="kpi-flights">—</strong>
+      <span class="kpi-sub">HYD, BOM &amp; VTZ</span>
+    </div>
+    <div class="card kpi-card">
+      <span class="kpi-label">Flights with Problems</span>
+      <strong id="kpi-disrupted" class="text-warn">—</strong>
+      <span class="kpi-sub">Delayed, cancelled, or diverted</span>
+    </div>
+    <button type="button" class="card kpi-card kpi-clickable" id="kpi-pending-card" title="Click to review recovery plans">
+      <span class="kpi-label">Plans Waiting for Approval</span>
+      <strong id="kpi-pending" class="text-primary">—</strong>
+      <span class="kpi-sub">Click to view plans &rarr;</span>
+    </button>
+    <div class="card kpi-card">
+      <span class="kpi-label">Passengers Rebooked</span>
+      <strong id="kpi-rebooked" class="text-ok">—</strong>
+      <span class="kpi-sub">Moved to new flights</span>
+    </div>
+    <div class="card kpi-card">
+      <span class="kpi-label">Crew Duty Limit</span>
+      <strong id="kpi-fdtl">—</strong>
+      <span class="kpi-sub">Safety rule per shift</span>
+    </div>
+  </section>
+
+  <nav class="nav-toolbar" aria-label="Main Sections">
+    <div class="tab-bar" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="ops" role="tab" aria-selected="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Overview &amp; Flights
+      </button>
+      <button type="button" class="tab-btn" data-tab="plans" role="tab" aria-selected="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Recovery Plans <span id="plans-tab-count" class="count-pill hidden">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="rebook" role="tab" aria-selected="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Passengers &amp; Requests
+      </button>
+      <button type="button" class="tab-btn" data-tab="audit" role="tab" aria-selected="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Activity History
+      </button>
+    </div>
+
+    <div class="toolbar-actions">
+      <button type="button" id="refresh-btn" class="btn btn-outline">Refresh Data</button>
+      <button type="button" id="reset-btn" class="btn btn-danger-outline" data-protected-action="reset">Reset Demo Data</button>
+    </div>
+  </nav>
+
+  <div id="status-banner" class="banner hidden" role="status" aria-live="polite">
+    <span id="status-banner-text"></span>
+    <button type="button" id="status-banner-close" class="banner-close" aria-label="Dismiss message">&times;</button>
+  </div>
+
+  <section id="tab-ops" class="tab-panel active">
+    <div class="section-heading">
+      <h3>Airport Weather &amp; Live Traffic</h3>
+      <span class="muted small">Live weather and aircraft counts for our 3 airports</span>
+    </div>
+    <div class="grid-3" id="airport-cards"></div>
+
+    <div class="grid-2-uneven">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Disruption Simulator</h3>
+            <p class="muted small" style="margin:0.2rem 0 0;">
+              {% if current_user.is_authenticated and current_user.role in ('operator', 'admin') %}
+              Run in preview demo mode or save a real recovery plan for operator approval.
+              {% else %}
+              Try it freely in Demo Mode (nothing is saved or sent unless signed in as an operator).
+              {% endif %}
+            </p>
+          </div>
+          <span class="pill pill-info">{% if current_user.is_authenticated and current_user.role in ('operator', 'admin') %}Operator Mode{% else %}Demo Mode{% endif %}</span>
+        </div>
+
+        <div class="preset-bar">
+          <span class="small muted">Quick Demo Examples:</span>
+          <button type="button" class="btn btn-soft btn-sm" id="preset-delay-btn">Delay AN101 (90 min)</button>
+          <button type="button" class="btn btn-soft btn-sm" id="preset-cancel-btn">Cancel AN301</button>
+        </div>
+
+        <form id="sim-form" class="stack-form">
+          <div class="form-row">
+            <label class="field">
+              <span class="field-label">1. Select Flight</span>
+              <select id="sim-flight" name="flight_id" required></select>
+            </label>
+            <label class="field">
+              <span class="field-label">2. What Happened?</span>
+              <select id="sim-type" name="disruption_type" required>
+                <option value="delay">Flight Delayed</option>
+                <option value="cancellation">Flight Cancelled</option>
+                <option value="diversion">Flight Diverted (Sent to another airport)</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field" id="delay-group">
+              <span class="field-label">3. How Many Minutes Late?</span>
+              <input type="number" id="sim-delay" name="delay_minutes" min="5" max="1440" value="90" />
+            </label>
+            <label class="field hidden" id="diversion-group">
+              <span class="field-label">3. Landed at Which Airport?</span>
+              <select id="sim-diversion" name="diversion_airport_code">
+                <option value="HYD">HYD — Hyderabad</option>
+                <option value="BOM">BOM — Mumbai</option>
+                <option value="VTZ">VTZ — Visakhapatnam</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Reason</span>
+              <input type="text" id="sim-cause" name="cause" required value="Heavy rain and strong winds in Mumbai" />
+            </label>
+          </div>
+          <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+            <button type="submit" id="sim-demo-btn" class="btn btn-outline btn-lg">Run Demo Preview (Not Saved)</button>
+            <button type="button" id="sim-save-btn" class="btn btn-primary btn-lg">Save &amp; Create Recovery Plan</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Crew &amp; Gates Ready to Help</h3>
+            <p class="muted small" style="margin:0.2rem 0 0;">Available backup gates and current flight crew hours.</p>
+          </div>
+          <span class="pill">View Only</span>
+        </div>
+        <div id="crew-gate-snapshot" class="snapshot-list"></div>
+      </div>
+    </div>
+
+    <div id="demo-result-container" class="hidden"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Today's Flight Schedule</h3>
+          <p class="muted small" style="margin:0.2rem 0 0;">All flights between Hyderabad (HYD), Mumbai (BOM), and Visakhapatnam (VTZ).</p>
+        </div>
+        <div class="table-controls">
+          <select id="flight-airport-filter" aria-label="Filter flights by airport">
+            <option value="ALL">All Airports</option>
+            <option value="HYD">Hyderabad (HYD)</option>
+            <option value="BOM">Mumbai (BOM)</option>
+            <option value="VTZ">Visakhapatnam (VTZ)</option>
+          </select>
+          <span id="schedule-source-badge" class="badge">Loading...</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Flight</th>
+              <th>Route (From &rarr; To)</th>
+              <th>Plane</th>
+              <th>Gate</th>
+              <th>Planned Time</th>
+              <th>Updated Time</th>
+              <th>Delay</th>
+              <th>Status</th>
+              <th>Open Seats</th>
+            </tr>
+          </thead>
+          <tbody id="flights-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-plans" class="tab-panel">
+    {% if not current_user.is_authenticated %}
+    <div class="banner info-strip">
+      <span><strong>Guest mode – sign in to make requests:</strong> Guests can view recovery plans below, while saving, approving, or exporting plans requires an operator account.</span>
+    </div>
+    {% endif %}
+    <div id="plans-container" class="stack-list"></div>
+  </section>
+
+  <section id="tab-rebook" class="tab-panel">
+    {% if not current_user.is_authenticated %}
+    <div class="banner info-strip">
+      <span><strong>Guest mode – sign in to make requests:</strong> Sign in or create a free account to submit a rebooking request, generate a QR check-in pass, or view your alerts.</span>
+    </div>
+    {% endif %}
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Submit Rebooking or Assistance Request</h3>
+            <p class="muted small" style="margin:0.2rem 0 0;">Need a new flight or special airport help? Send a request to our operations team.</p>
+          </div>
+        </div>
+        <form id="assistance-request-form" class="stack-form">
+          <div class="form-row">
+            <label class="field">
+              <span class="field-label">Request Type</span>
+              <select id="req-type" required>
+                <option value="rebooking">Rebooking to Another Flight</option>
+                <option value="special_assistance">Special / Wheelchair Assistance</option>
+                <option value="baggage_help">Baggage Rerouting Help</option>
+                <option value="disruption_inquiry">Delay / Refund Question</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Booking Code (PNR) <span class="muted small">(Optional)</span></span>
+              <input type="text" id="req-pnr" placeholder="e.g. SIMPNR01" maxlength="16" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">Preferred Flight <span class="muted small">(Optional)</span></span>
+            <select id="req-target-flight">
+              <option value="">Any available flight</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">How Can We Help?</span>
+            <input type="text" id="req-notes" required minlength="3" placeholder="e.g. Missed my connecting flight in Mumbai, please move me to AN203" />
+          </label>
+          <button type="submit" id="req-submit-btn" class="btn btn-primary">Submit Request</button>
+        </form>
+
+        <h4 style="margin:1.25rem 0 0.6rem;">{% if current_user.is_authenticated and current_user.role in ('operator', 'admin') %}All Passenger Requests{% else %}My Submitted Requests{% endif %}</h4>
+        <div id="requests-list" class="stack-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Bookings, QR Passes &amp; WhatsApp Alerts</h3>
+            <p class="muted small" style="margin:0.2rem 0 0;">{% if current_user.is_authenticated and current_user.role in ('operator', 'admin') %}Move passengers manually, generate QR links, and track alerts.{% else %}Your bookings, QR check-in passes, and flight alerts.{% endif %}</p>
+          </div>
+        </div>
+
+        {% if current_user.is_authenticated and current_user.role in ('operator', 'admin') %}
+        <form id="manual-rebook-form" class="rebook-form">
+          <label class="field">
+            <span class="field-label">Select Passenger Booking</span>
+            <select id="rebook-booking" required></select>
+          </label>
+          <label class="field">
+            <span class="field-label">Move to New Flight</span>
+            <select id="rebook-flight" required></select>
+          </label>
+          <button type="submit" id="rebook-submit" class="btn btn-primary">Move Passenger</button>
+        </form>
+        {% endif %}
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Booking Code</th>
+                <th>Passenger</th>
+                <th>Flight</th>
+                <th>Connection / New Flight</th>
+                <th>Status</th>
+                <th>QR Pass</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:1.25rem 0 0.6rem;">WhatsApp Alerts</h4>
+        <div id="notifications-list" class="stack-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-audit" class="tab-panel">
+    {% if not current_user.is_authenticated %}
+    <div class="banner info-strip">
+      <span><strong>Guest mode – sign in to make requests:</strong> Full audit logs and CSV downloads are restricted to signed-in operators and administrators.</span>
+    </div>
+    {% endif %}
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Activity History &amp; Audit Report</h3>
+          <p class="muted small" style="margin:0.2rem 0 0;">Complete record of sign-ins, AI plans, approvals, requests, and messages.</p>
+        </div>
+        <button type="button" id="download-csv-btn" class="btn btn-primary">Download CSV Report</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Who</th>
+              <th>What Happened</th>
+              <th>Item</th>
+              <th>Summary</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Friendly Guest Auth Modal -->
+<div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+  <div class="modal-card card">
+    <h3 id="auth-modal-title" style="margin-top:0;">Sign In Required</h3>
+    <p class="muted" id="auth-modal-msg">Please sign in or create a free account to continue.</p>
+    <div class="modal-actions">
+      <a href="/login" id="modal-signin-link" class="btn btn-outline">Sign In</a>
+      <a href="/signup" id="modal-signup-link" class="btn btn-primary">Sign Up</a>
+      <button type="button" id="modal-cancel-btn" class="btn btn-outline">Cancel</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
